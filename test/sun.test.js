@@ -1,10 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nycDate, sunAt, sunTimes, shadowOffset, isShaded, nextChange } from '../src/sun.js';
+import { nycDate, nycTime, addDays, sunAt, daylight, shadowCast, isShaded, nextChange } from '../src/sun.js';
+import { toMeters, toLngLat } from '../src/geo.js';
+import { packBuildings, unpackBuildings, packLand } from '../src/pack.js';
 
 test('New York time converts in winter and summer', () => {
   assert.equal(nycDate('2026-12-30', 720).toISOString(), '2026-12-30T17:00:00.000Z');
   assert.equal(nycDate('2027-06-21', 720).toISOString(), '2027-06-21T16:00:00.000Z');
+  assert.deepEqual(nycTime(new Date('2027-01-01T04:30:00Z')), { day: '2026-12-31', minutes: 1410 });
+});
+
+test('tomorrow crosses month, year and clock changes', () => {
+  assert.equal(addDays('2026-12-31', 1), '2027-01-01');
+  assert.equal(addDays('2027-03-13', 1), '2027-03-14');
 });
 
 test('winter noon sun is low and in the south', () => {
@@ -13,19 +21,19 @@ test('winter noon sun is low and in the south', () => {
   assert.ok(Math.abs(s.azimuth - 180) < 2, `azimuth ${s.azimuth}`);
 });
 
-test('sunset in late December is about 4:39 PM', () => {
-  const diff = Math.abs(sunTimes('2026-12-30').sunset - nycDate('2026-12-30', 999));
-  assert.ok(diff < 3 * 60000);
+test('late December daylight runs about 7:20 AM to 4:37 PM', () => {
+  const { sunrise, sunset } = daylight('2026-12-30');
+  assert.ok(Math.abs(sunrise - 440) < 4 && Math.abs(sunset - 997) < 4, `${sunrise} ${sunset}`);
 });
 
 test('shadows point away from the sun', () => {
-  const [east, north] = shadowOffset(10, { azimuth: 180, altitude: 45 });
-  assert.ok(Math.abs(east) < 1e-9 && Math.abs(north - 10) < 1e-9);
-  assert.ok(shadowOffset(10, { azimuth: 90, altitude: 30 })[0] < 0); // morning sun throws shadows west
-  assert.equal(shadowOffset(10, { azimuth: 90, altitude: -1 }), null);
+  const south = shadowCast({ azimuth: 180, altitude: 45 });
+  assert.ok(Math.abs(south.dir[0]) < 1e-9 && Math.abs(south.dir[1] - 1) < 1e-9 && Math.abs(south.perMeter - 1) < 1e-9);
+  assert.ok(shadowCast({ azimuth: 90, altitude: 30 }).dir[0] < 0); // morning sun throws shadows west
+  assert.equal(shadowCast({ azimuth: 90, altitude: -1 }), null);
 });
 
-const block = [{ ring: [[-10, -10], [10, -10], [10, 0], [-10, 0]], height: 20 }];
+const block = [{ ring: [[-10, -10], [10, -10], [10, 0], [-10, 0]], height: 20, cx: 0, cy: -5, radius: Math.hypot(10, 5) }];
 const south = { azimuth: 180, altitude: 45 };
 
 test('spot just north of a building is shaded, others are sunny', () => {
@@ -35,7 +43,36 @@ test('spot just north of a building is shaded, others are sunny', () => {
   assert.equal(isShaded([30, 5], block, south), false);
 });
 
-test('reports when a shaded spot changes', () => {
+test('reports when a spot changes, and sunset for one that stays sunny', () => {
   const change = nextChange([0, 20], block, '2026-12-30', 720);
-  assert.ok(change > 720 && change < 1440, `change ${change}`);
+  assert.ok(change > 720 && change < 997, `change ${change}`);
+  assert.equal(nextChange([0, -500], block, '2026-12-30', 720), daylight('2026-12-30').sunset);
+});
+
+test('coordinates round-trip and measure true distance', () => {
+  const [lng, lat] = toLngLat(toMeters([-74.01, 40.7]));
+  assert.ok(Math.abs(lng + 74.01) < 1e-9 && Math.abs(lat - 40.7) < 1e-9);
+  assert.ok(Math.abs(toMeters([-73.97, 40.79])[1] - 1113) < 3);
+});
+
+const square = (lng, lat, d) => ({ type: 'MultiPolygon', coordinates: [[[[lng, lat], [lng + d, lat], [lng + d, lat + d], [lng + d / 2, lat + d], [lng, lat + d], [lng, lat]]]] });
+
+test('buildings survive packing, at both ends of Manhattan', () => {
+  const features = [
+    { properties: { height_roof: '1550' }, geometry: square(-74.02, 40.683, 0.0004) },
+    { properties: { height_roof: '60.5' }, geometry: square(-73.91, 40.878, 0.0004) },
+    { properties: { height_roof: '0' }, geometry: square(-73.97, 40.78, 0.0004) },
+    { properties: {}, geometry: square(-73.97, 40.78, 0.0004) },
+    { properties: { height_roof: '50' }, geometry: null },
+  ];
+  const { buffer, count } = packBuildings(features);
+  assert.equal(count, 2);
+  const [a, b] = unpackBuildings(buffer.buffer);
+  assert.equal(a.ring.length, 4); // the extra point on a straight wall is dropped
+  assert.ok(Math.abs(a.height - 472.4) < 0.1 && Math.abs(b.height - 18.4) < 0.1);
+  for (const [got, want] of [[a, [-74.02, 40.683]], [b, [-73.91, 40.878]]]) {
+    const w = toMeters(want);
+    assert.ok(Math.hypot(got.ring[0][0] - w[0], got.ring[0][1] - w[1]) < 0.4);
+  }
+  assert.equal(packLand([{ geometry: square(-73.97, 40.78, 0.01) }]).length, 1);
 });

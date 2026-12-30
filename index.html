@@ -10,12 +10,15 @@
 <body>
   <div id="map"></div>
   <section id="panel">
-    <header><h1>Sun Chaser</h1><input id="day" type="date" aria-label="Date"></header>
-    <div id="clock"></div>
-    <input id="time" type="range" min="0" max="1435" step="5" aria-label="Time of day">
+    <div id="days" role="group" aria-label="Day">
+      <button id="now" type="button">Now</button>
+      <button id="tomorrow" type="button">Tomorrow</button>
+      <label id="pick"><span id="pick-label">Pick a date</span><input id="day" type="date" aria-label="Pick a date"></label>
+    </div>
+    <div id="headline"><span id="clock"></span><span id="when"></span></div>
+    <input id="time" type="range" min="0" max="1439" step="1" aria-label="Time of day">
     <div class="row"><span id="sunrise"></span><span id="sunset"></span></div>
     <p id="spot" aria-live="polite"></p>
-    <p id="status"></p>
   </section>
   <script type="module" src="/src/main.js"></script>
 </body>

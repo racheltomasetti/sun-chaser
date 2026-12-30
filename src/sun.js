@@ -1,25 +1,22 @@
 // Pure sun and shadow math. No map or browser code, so it can be tested in Node.
 import * as SunCalc from 'suncalc';
+import { CENTER } from './geo.js';
 
-export const CENTER = { lat: 40.7165, lng: -73.985 };
 const TZ = 'America/New_York';
-const M_PER_DEG_LAT = 111320;
-const M_PER_DEG_LNG = 111320 * Math.cos((CENTER.lat * Math.PI) / 180);
-const MAX_SHADOW_M = 600; // cap very long shadows near sunrise and sunset
-
-export const toMeters = ([lng, lat]) => [(lng - CENTER.lng) * M_PER_DEG_LNG, (lat - CENTER.lat) * M_PER_DEG_LAT];
+export const MAX_SHADOW_M = 2000; // cap very long shadows near sunrise and sunset
 
 const parts = new Intl.DateTimeFormat('en-US', {
   timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
 });
 const wall = (date) => Object.fromEntries(parts.formatToParts(date).map((p) => [p.type, p.value]));
 
-export function nycNow() {
-  const w = wall(new Date());
+// The calendar day and minutes after midnight in New York, whatever the device's time zone.
+export function nycTime(date = new Date()) {
+  const w = wall(date);
   return { day: `${w.year}-${w.month}-${w.day}`, minutes: +w.hour * 60 + +w.minute };
 }
 
-// A New York calendar day plus minutes after midnight, as a real instant (works in any device time zone).
+// A New York calendar day plus minutes after midnight, as a real instant.
 export function nycDate(day, minutes) {
   const [y, m, d] = day.split('-').map(Number);
   const target = Date.UTC(y, m - 1, d, 0, minutes);
@@ -31,18 +28,28 @@ export function nycDate(day, minutes) {
   return new Date(t);
 }
 
-export const sunAt = (date) => SunCalc.getPosition(date, CENTER.lat, CENTER.lng);
-export const sunTimes = (day) => SunCalc.getTimes(nycDate(day, 720), CENTER.lat, CENTER.lng);
-
-// Ground offset (meters east, north) of a roof point's shadow. Null when the sun is down.
-export function shadowOffset(heightM, { azimuth, altitude }) {
-  if (altitude <= 0) return null;
-  const length = Math.min(heightM / Math.tan((altitude * Math.PI) / 180), MAX_SHADOW_M);
-  const az = (azimuth * Math.PI) / 180;
-  return [-Math.sin(az) * length, -Math.cos(az) * length];
+export function addDays(day, n) {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 }
 
-function inRing([x, y], ring) {
+export const sunAt = (date) => SunCalc.getPosition(date, CENTER.lat, CENTER.lng);
+
+// Sunrise and sunset as minutes after midnight in New York.
+export function daylight(day) {
+  const t = SunCalc.getTimes(nycDate(day, 720), CENTER.lat, CENTER.lng);
+  return { sunrise: nycTime(t.sunrise).minutes, sunset: nycTime(t.sunset).minutes };
+}
+
+// Where shadows fall: a unit direction (east, north) and meters of shadow per meter of height.
+// Null when the sun is down.
+export function shadowCast({ azimuth, altitude }) {
+  if (altitude <= 0) return null;
+  const az = (azimuth * Math.PI) / 180;
+  return { dir: [-Math.sin(az), -Math.cos(az)], perMeter: 1 / Math.tan((altitude * Math.PI) / 180) };
+}
+
+export function inRing([x, y], ring) {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const [xi, yi] = ring[i], [xj, yj] = ring[j];
@@ -56,25 +63,33 @@ function segmentsCross(a, b, c, d) {
   return side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b);
 }
 
-// buildings: [{ ring: [[x, y] in meters], height: meters }]
-export const insideBuilding = (point, buildings) => buildings.some((b) => inRing(point, b.ring));
+// buildings: [{ ring: [[x, y]], height, cx, cy, radius }] in meters
+export const insideBuilding = (point, buildings) =>
+  buildings.some((b) => Math.hypot(b.cx - point[0], b.cy - point[1]) <= b.radius && inRing(point, b.ring));
 
-// A spot is shaded if the path from it toward the sun passes under a building's shadow reach.
+// A spot is shaded if the path from it toward the sun meets a building close enough to reach it.
 export function isShaded(point, buildings, sun) {
-  if (sun.altitude <= 0) return true;
+  const cast = shadowCast(sun);
+  if (!cast) return true;
+  const ux = -cast.dir[0], uy = -cast.dir[1];
   return buildings.some((b) => {
-    const off = shadowOffset(b.height, sun);
-    const towardSun = [point[0] - off[0], point[1] - off[1]];
-    if (inRing(point, b.ring) || inRing(towardSun, b.ring)) return true;
-    return b.ring.some((p, i) => segmentsCross(point, towardSun, p, b.ring[(i + 1) % b.ring.length]));
+    const reach = Math.min(b.height * cast.perMeter, MAX_SHADOW_M);
+    const dx = b.cx - point[0], dy = b.cy - point[1];
+    const along = dx * ux + dy * uy;
+    if (along < -b.radius || along > reach + b.radius || Math.abs(dx * uy - dy * ux) > b.radius) return false;
+    const end = [point[0] + ux * reach, point[1] + uy * reach];
+    if (inRing(point, b.ring) || inRing(end, b.ring)) return true;
+    return b.ring.some((p, i) => segmentsCross(point, end, p, b.ring[(i + 1) % b.ring.length]));
   });
 }
 
-// Minutes after midnight when a spot next flips between sun and shade, or null if it never does before midnight.
+// Minutes after midnight when a spot next flips between sun and shade that day, or null if it never does.
 export function nextChange(point, buildings, day, minutes) {
-  const start = isShaded(point, buildings, sunAt(nycDate(day, minutes)));
-  for (let m = minutes + 5; m < 1440; m += 5) {
-    if (isShaded(point, buildings, sunAt(nycDate(day, m))) !== start) return m;
+  const near = buildings.filter((b) => Math.hypot(b.cx - point[0], b.cy - point[1]) < MAX_SHADOW_M + b.radius);
+  const start = isShaded(point, near, sunAt(nycDate(day, minutes)));
+  const { sunset } = daylight(day);
+  for (let m = minutes + 5; m < sunset; m += 5) {
+    if (isShaded(point, near, sunAt(nycDate(day, m))) !== start) return m;
   }
-  return null;
+  return start ? null : sunset;
 }

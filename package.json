@@ -3,7 +3,10 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
+    "data": "node scripts/fetch-data.mjs",
+    "predev": "npm run data",
     "dev": "vite",
+    "prebuild": "npm run data",
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test"
@@ -12,6 +15,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "earcut": "^3.3.0",
     "maplibre-gl": "^6.23.1",
     "suncalc": "^2.1.4"
   },
