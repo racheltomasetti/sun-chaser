@@ -15,9 +15,11 @@
 
 html, body { margin: 0; height: 100%; background: var(--ground); color: var(--ink); font-family: 'Bricolage Grotesque Variable', system-ui, sans-serif; overscroll-behavior: none; }
 body { position: relative; height: 100dvh; overflow: hidden; }
-/* Some iPhones measure 100dvh one status bar too short in a Home Screen app. */
+/* iPhone bug (webkit.org/b/313800): Home Screen apps can come up one status bar short, leaving a strip at the bottom.
+   Asking for a taller page gets the space back on some versions. Where it does, the sheet moves down by itself. */
 @media (display-mode: standalone), (display-mode: fullscreen) {
   html, body { height: 100vh; }
+  html { min-height: calc(100% + env(safe-area-inset-top)); overflow: hidden; }
 }
 #stage { position: absolute; inset: 0; }
 #map { position: absolute; inset: 0; font: inherit; }
@@ -75,8 +77,9 @@ body { position: relative; height: 100dvh; overflow: hidden; }
 /* Pulled down, a one-line summary takes the place of the Now button. */
 #left { display: grid; justify-items: start; min-width: 0; }
 #left > * { grid-area: 1 / 1; }
-#now { opacity: var(--open); }
-#days #summary { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 0 4px; background: none; opacity: calc(1 - var(--open)); line-height: 1.25; }
+/* One fades out before the other fades in, so they never overlap. */
+#now { opacity: calc(var(--open) * 2 - 1); }
+#days #summary { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 0 4px; background: none; opacity: calc(1 - var(--open) * 2); line-height: 1.25; }
 #summary span { font-size: 13px; font-weight: 500; color: var(--muted); }
 :root:not(.peek) #summary, .peek #now, .peek #dial-box { visibility: hidden; }
 .dragging #summary, .dragging #now, .dragging #dial-box { visibility: visible !important; }

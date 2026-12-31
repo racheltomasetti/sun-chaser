@@ -23,7 +23,7 @@ const sideBySide = matchMedia('(min-aspect-ratio: 1/1)'); // computers and sidew
 // Some iPhones leave a strip below Home Screen apps that already clears the home bar, so don't pad for it twice.
 const bottomPad = () => {
   const strip = matchMedia('(display-mode: standalone)').matches || navigator.standalone ? screen.height - innerHeight : 0;
-  return Math.max(12, strip >= 20 ? 0 : $('home-area').offsetHeight);
+  return strip >= 20 ? 0 : Math.max(12, $('home-area').offsetHeight);
 };
 const sheetStops = () => {
   const pad = bottomPad();
@@ -192,7 +192,7 @@ function update() {
   $('clock').textContent = time;
   $('half').textContent = half;
   $('countdown').textContent = sun.text;
-  $('summary-time').textContent = state.live || day === today ? `${time} ${half}` : `${time} ${half}, ${name === dayLabel(day) ? 'that day' : name.toLowerCase()}`;
+  $('summary-time').textContent = `${time} ${half}`;
   $('summary-sun').textContent = sun.text;
   $('time').value = minutes;
   $('time').setAttribute('aria-valuetext', `${time} ${half}, ${name}. ${sun.text}`);
@@ -308,6 +308,8 @@ function fitMap(smooth) {
 map.on('movestart', (e) => { if (e.originalEvent) moved = true; });
 map.on('resize', () => { if (!moved) fitMap(false); });
 addEventListener('resize', () => sheet.refresh());
+// The page is made slightly taller than the screen for an iPhone bug (see style.css), so never let it slide.
+addEventListener('scroll', () => { if (scrollY) scrollTo(0, 0); });
 map.resize();
 fitMap(false);
 load();
