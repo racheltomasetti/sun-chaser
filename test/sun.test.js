@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nycDate, nycTime, addDays, sunAt, daylight, shadowCast, isShaded, nextChange } from '../src/sun.js';
+import { nycDate, nycTime, addDays, sunAt, daylight, shadowCast, shiftTime, countdown, isShaded, nextChange } from '../src/sun.js';
 import { toMeters, toLngLat } from '../src/geo.js';
+import { turnBetween, dayArc } from '../src/dial.js';
 import { packBuildings, unpackBuildings, packLand } from '../src/pack.js';
 
 test('New York time converts in winter and summer', () => {
@@ -75,4 +76,24 @@ test('buildings survive packing, at both ends of Manhattan', () => {
     assert.ok(Math.hypot(got.ring[0][0] - w[0], got.ring[0][1] - w[1]) < 0.4);
   }
   assert.equal(packLand([{ geometry: square(-73.97, 40.78, 0.01) }]).length, 1);
+});
+
+test('turning past midnight moves to the next or previous day', () => {
+  assert.deepEqual(shiftTime({ day: '2026-12-31', minutes: 880 }, 1440), { day: '2027-01-01', minutes: 880 });
+  assert.deepEqual(shiftTime({ day: '2026-12-31', minutes: 1430 }, 20), { day: '2027-01-01', minutes: 10 });
+  assert.deepEqual(shiftTime({ day: '2027-01-01', minutes: 10 }, -20), { day: '2026-12-31', minutes: 1430 });
+});
+
+test('the countdown runs to sunset by day and to the next sunrise by night', () => {
+  const { sunrise, sunset } = daylight('2026-12-30');
+  assert.deepEqual(countdown('2026-12-30', sunset - 119), { up: true, text: '1 hr 59 min of sun left' });
+  assert.deepEqual(countdown('2026-12-30', sunrise - 60), { up: false, text: 'Sunrise in 1 hr' });
+  assert.match(countdown('2026-12-30', 1176).text, /^Sunrise in 11 hr 4[2-5] min$/); // 7:36 PM to about 7:20 AM
+});
+
+test('the dial takes the short way round, and long summer days draw the long arc', () => {
+  assert.equal(turnBetween(170, -170), 20);
+  assert.equal(turnBetween(-170, 170), -20);
+  assert.match(dayArc(440, 997), / 0 0 1 /);
+  assert.match(dayArc(324, 1230), / 0 1 1 /);
 });

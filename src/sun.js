@@ -36,9 +36,31 @@ export function addDays(day, n) {
 export const sunAt = (date) => SunCalc.getPosition(date, CENTER.lat, CENTER.lng);
 
 // Sunrise and sunset as minutes after midnight in New York.
+const daylightCache = new Map();
 export function daylight(day) {
+  if (!daylightCache.has(day)) daylightCache.set(day, findDaylight(day));
+  return daylightCache.get(day);
+}
+function findDaylight(day) {
   const t = SunCalc.getTimes(nycDate(day, 720), CENTER.lat, CENTER.lng);
   return { sunrise: nycTime(t.sunrise).minutes, sunset: nycTime(t.sunset).minutes };
+}
+
+// Moves a day and time by some minutes, rolling over midnight either way.
+export function shiftTime({ day, minutes }, by) {
+  const total = minutes + by;
+  const days = Math.floor(total / 1440);
+  return { day: days ? addDays(day, days) : day, minutes: total - days * 1440 };
+}
+
+// How long until the next sunset (if the sun is up) or sunrise (if it is down).
+export function countdown(day, minutes) {
+  const { sunrise, sunset } = daylight(day);
+  const up = minutes >= sunrise && minutes < sunset;
+  const left = up ? sunset - minutes : minutes < sunrise ? sunrise - minutes : 1440 - minutes + daylight(addDays(day, 1)).sunrise;
+  const h = Math.floor(left / 60), m = left % 60;
+  const text = [h && `${h} hr`, (m || !h) && `${m} min`].filter(Boolean).join(' ');
+  return { up, text: up ? `${text} of sun left` : `Sunrise in ${text}` };
 }
 
 // Where shadows fall: a unit direction (east, north) and meters of shadow per meter of height.

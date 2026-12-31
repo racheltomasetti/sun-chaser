@@ -5,7 +5,10 @@ import { MAX_SHADOW_M } from './sun.js';
 
 const CELL = 1000; // meters; buildings are grouped in squares so off-screen ones can be skipped
 const SUN = [1, 0.83, 0.42];
+const GOLDEN = [1, 0.72, 0.36]; // when the sun is low
 const SHADE = [0.62, 0.68, 0.9];
+// At night these are added to a near-black street map, so labels and streets still show through.
+const NIGHT = { water: [0.06, 0.09, 0.23], land: [0.13, 0.17, 0.36], building: [0.22, 0.26, 0.48] };
 
 const VERTEX = `#version 300 es
 in vec2 pos; in float height;
@@ -101,10 +104,12 @@ export function createLight(canvas, buildings, land) {
   const triangles = (start, count) => gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, start * 4);
 
   // view: 3x3 matrix from meters to the canvas; bounds: visible area in meters; cast: from shadowCast()
-  function draw({ view, bounds, cast }) {
+  // up: whether to use the day colors
+  function draw({ view, bounds, cast, up }) {
+    if (!up) cast = null;
     if (gl.isContextLost()) return;
     gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.clearColor(0, 0, 0, 0);
+    gl.clearColor(...(up ? [0, 0, 0, 0] : [...NIGHT.water, 1]));
     gl.clearStencil(0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
     gl.uniformMatrix3fv(uniforms.view, false, view);
@@ -113,7 +118,7 @@ export function createLight(canvas, buildings, land) {
     gl.stencilFunc(gl.ALWAYS, 1, 255);
     gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
     gl.uniform1f(uniforms.perMeter, 0);
-    gl.uniform4f(uniforms.color, ...(cast ? SUN : SHADE), 1);
+    gl.uniform4f(uniforms.color, ...(!up ? NIGHT.land : !cast ? SHADE : cast.perMeter > 7 ? GOLDEN : SUN), 1);
     triangles(0, geometry.landCount);
     gl.stencilFunc(gl.EQUAL, 1, 255);
     gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
@@ -127,8 +132,8 @@ export function createLight(canvas, buildings, land) {
         if (visible(g, Math.min(g.height * cast.perMeter, MAX_SHADOW_M))) triangles(g.shadowStart, g.shadowCount);
       }
     }
-    // Clear the tint over the buildings themselves.
-    gl.uniform4f(uniforms.color, 0, 0, 0, 0);
+    // By day, clear the tint over the buildings themselves. By night, pick them out in a lighter blue.
+    gl.uniform4f(uniforms.color, ...(up ? [0, 0, 0, 0] : [...NIGHT.building, 1]));
     for (const g of geometry.groups) if (visible(g, 0)) triangles(g.roofStart, g.roofCount);
   }
 

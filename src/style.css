@@ -1,25 +1,71 @@
-html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; color: #1f2447; }
+:root {
+  --ground: #f4f6fb; --ink: #1b2145; --muted: #565d85; --chip: #e2e7f5; --on: #1b2145; --on-ink: #fff;
+  --sun: #ffb92e; --dial-night: #bcc6e6; --knob: #ffb92e; --knob-edge: #1b2145; --focus: #b26a00;
+  color-scheme: light;
+}
+:root.night {
+  --ground: #151b40; --ink: #eef1ff; --muted: #b4bcea; --chip: #28315f; --on: #dfe5ff; --on-ink: #151b40;
+  --dial-night: #36407a; --knob: #dfe5ff; --knob-edge: #fff; --focus: #ffb92e;
+  color-scheme: dark;
+}
+
+html, body { margin: 0; height: 100%; background: var(--ground); color: var(--ink); font-family: 'Bricolage Grotesque Variable', system-ui, sans-serif; }
 body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
-#map { flex: 1; min-height: 0; }
+/* iPhones measure 100dvh one status bar too short in a Home Screen app, which leaves a gap at the bottom. */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html, body { height: 100vh; }
+}
+#stage { position: relative; flex: 1; min-height: 0; }
+#map { position: absolute; inset: 0; font: inherit; }
+
+/* Sun and shade are painted over the street map. At night the street map itself turns dark blue. */
 #light { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: multiply; }
-#panel { padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); background: #fffaf0; box-shadow: 0 -4px 16px rgb(0 0 0 / 0.12); z-index: 1; }
+.night #light { mix-blend-mode: screen; }
+.night .maplibregl-canvas { filter: invert(1) sepia(0.5) hue-rotate(190deg) saturate(1.6) brightness(0.8); }
 
-#days { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: #f1e8d4; }
-#days > * { flex: 1; box-sizing: border-box; min-height: 40px; border: 0; border-radius: 10px; background: none; color: inherit; font: 600 15px system-ui, sans-serif; cursor: pointer; }
-#days > [aria-pressed='true'], #days > .on { background: #fff; box-shadow: 0 1px 4px rgb(31 36 71 / 0.18); }
-#pick { position: relative; display: grid; place-items: center; white-space: nowrap; overflow: hidden; }
+/* As tall as the phone's clock area, and nothing at all where there is none. The soft shade keeps the white clock readable by day. */
+#top-shade { position: absolute; inset: 0 0 auto; height: env(safe-area-inset-top); background: linear-gradient(rgb(27 33 69 / 0.4), transparent); pointer-events: none; }
+.night #top-shade { opacity: 0; }
+.maplibregl-ctrl-top-right { top: env(safe-area-inset-top); }
+#spot { position: absolute; left: 14px; right: 76px; bottom: 42px; width: fit-content; margin: 0; padding: 11px 16px; border-radius: 22px; background: var(--ground); font-size: 15px; font-weight: 600; line-height: 1.3; box-shadow: 0 2px 10px rgb(16 22 58 / 0.25); pointer-events: none; }
+#spot:empty { display: none; }
+.maplibregl-ctrl-bottom-right .maplibregl-ctrl-group { margin: 0 14px 42px 0; border-radius: 50%; overflow: hidden; }
+.maplibregl-ctrl-group button.maplibregl-ctrl-geolocate { width: 48px; height: 48px; }
+
+#panel { position: relative; z-index: 1; margin-top: -28px; padding: 10px 20px calc(18px + env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; background: var(--ground); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+#dial-box { --size: clamp(216px, 36dvh, 310px); position: relative; width: var(--size); height: var(--size); }
+#dial { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; cursor: grab; border-radius: 50%; }
+#dial:active { cursor: grabbing; }
+.dial-night, .dial-day { fill: none; stroke-width: 24; }
+.dial-night { stroke: var(--dial-night); }
+.dial-day { stroke: var(--sun); }
+.dial-tick { stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; opacity: 0.55; }
+.dial-tick.major { stroke-width: 3; }
+.dial-label { fill: var(--muted); font-size: 12px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+.dial-knob { fill: var(--knob); stroke: var(--knob-edge); stroke-width: 5; }
+#time { position: absolute; inset: 50% auto auto 50%; width: 1px; height: 1px; margin: 0; opacity: 0; }
+#time:focus-visible + #dial { outline: 3px solid var(--focus); outline-offset: 4px; }
+
+#readout { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
+#when { font-size: 15px; font-weight: 600; line-height: 20px; color: var(--muted); }
+#headline { display: flex; align-items: baseline; gap: 4px; }
+#clock { font-size: calc(var(--size) * 0.153); line-height: 1.12; font-weight: 700; font-variant-numeric: tabular-nums; }
+#half { font-size: 16px; font-weight: 600; }
+#countdown { max-width: 54%; text-wrap: balance; font-size: 13px; font-weight: 500; line-height: 18px; color: var(--muted); }
+
+#days { display: flex; justify-content: space-between; gap: 8px; width: 100%; max-width: 360px; }
+#days > * { box-sizing: border-box; height: 46px; padding: 0 18px; border: 0; border-radius: 23px; background: var(--chip); color: var(--ink); font: 600 15px 'Bricolage Grotesque Variable', system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
+#days > [aria-pressed='true'] { background: var(--on); color: var(--on-ink); }
+#pick { position: relative; display: flex; align-items: center; gap: 8px; overflow: hidden; }
 #day { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; font-size: 16px; }
-#days > :focus-visible, #pick:focus-within { outline: 2px solid #b26a00; }
+#days > :focus-visible, #pick:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
 
-#headline { display: flex; align-items: baseline; justify-content: space-between; margin-top: 10px; }
-#clock { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
-#when { font-size: 15px; font-weight: 600; color: #8a5200; }
-
-#time { -webkit-appearance: none; appearance: none; width: 100%; height: 36px; margin: 0; background: none; cursor: pointer;
-  --track: linear-gradient(90deg, #8791c4 var(--rise), #ffc245 var(--rise) var(--set), #8791c4 var(--set)); }
-#time::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: var(--track); }
-#time::-moz-range-track { height: 10px; border-radius: 5px; background: var(--track); }
-#time::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -9px; border-radius: 50%; border: 4px solid #fff; background: #e88a00; box-shadow: 0 1px 5px rgb(31 36 71 / 0.4); }
-#time::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; border: 4px solid #fff; background: #e88a00; box-shadow: 0 1px 5px rgb(31 36 71 / 0.4); }
-.row { display: flex; justify-content: space-between; font-size: 13px; color: #5d6180; }
-#spot { font-weight: 600; min-height: 1.3em; margin: 8px 0 0; }
+/* Computers and sideways phones: dial beside the map. */
+@media (min-aspect-ratio: 1/1) {
+  body { flex-direction: row; }
+  #panel { margin: 0; padding: 20px; border-radius: 0; justify-content: center; gap: 28px; width: 410px; box-sizing: border-box; }
+  #dial-box { --size: clamp(190px, 60dvh, 300px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html, body, #panel, #spot, #days > *, .dial-night, .dial-knob { transition: background-color 0.4s, color 0.4s, fill 0.4s, stroke 0.4s; }
+}

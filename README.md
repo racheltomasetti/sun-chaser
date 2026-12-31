@@ -18,7 +18,12 @@ Vercel's free Hobby plan is for non-commercial use only.
 - `scripts/fetch-data.mjs` downloads city data into `public/data` (not committed)
 - `src/sun.js` sun position and shade math
 - `src/light.js` draws sun and shade on the graphics chip
-- `src/main.js` map, date controls and tapping
+- `src/dial.js` the 24-hour dial
+- `src/main.js` map, day buttons, location and tapping
+
+## Location
+The location button asks for permission on the first tap. Only the fact that someone said yes is saved
+(in their browser). Their position is never saved or sent to a server. It needs HTTPS, which Vercel provides.
 
 ## Data
 - Building outlines and roof heights: NYC Open Data, dataset 5zhs-2jue
