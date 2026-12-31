@@ -30,8 +30,8 @@ const sheetStops = () => {
   document.documentElement.style.setProperty('--pad', `${pad}px`);
   const dial = Math.min(212, Math.max(176, innerHeight * 0.25));
   document.documentElement.style.setProperty('--small-dial', `${dial}px`);
-  const rest = 78 + pad; // handle, buttons and the spaces between
-  return [68 + pad, dial + rest, Math.min(285, Math.max(dial + 40, innerWidth * 0.73)) + rest];
+  const rest = 76 + pad; // handle, buttons and the spaces between
+  return [74 + pad, dial + rest, Math.min(285, Math.max(dial + 40, innerWidth * 0.73)) + rest];
 };
 const sheet = createSheet({ panel: $('panel'), handle: $('handle'), getStops: sheetStops, onSettle: () => fitMap(true) });
 $('summary').addEventListener('click', () => sheet.open());
@@ -188,7 +188,7 @@ function update() {
   $('now').setAttribute('aria-pressed', state.live);
   $('pick-label').textContent = dayLabel(day);
   $('day').value = day;
-  $('when').textContent = name;
+  $('when').textContent = name.replace(/, \d{4}$/, ''); // the date button shows the year
   $('clock').textContent = time;
   $('half').textContent = half;
   $('countdown').textContent = sun.text;

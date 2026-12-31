@@ -45,7 +45,7 @@ body { position: relative; height: 100dvh; overflow: hidden; }
 #handle span { width: 40px; height: 5px; border-radius: 3px; background: var(--muted); opacity: 0.45; }
 
 /* The dial grows with the sheet, and fades as the sheet is pulled down. */
-#dial-box { --size: clamp(var(--small-dial, 203px), calc(var(--sheet) - 78px - var(--pad, 12px)), 285px); position: absolute; top: 24px; left: 50%; width: var(--size); height: var(--size); margin-left: calc(var(--size) / -2); opacity: var(--open); }
+#dial-box { --size: clamp(var(--small-dial, 203px), calc(var(--sheet) - 76px - var(--pad, 12px)), 285px); position: absolute; top: 72px; left: 50%; width: var(--size); height: var(--size); margin-left: calc(var(--size) / -2); opacity: var(--open); }
 #dial { position: absolute; top: 0; left: -15%; width: 130%; height: 100%; overflow: visible; pointer-events: none; }
 .dial-night, .dial-day { fill: none; stroke-width: 24; }
 .dial-night { stroke: var(--dial-night); }
@@ -66,12 +66,14 @@ body { position: relative; height: 100dvh; overflow: hidden; }
 #half { font-size: 14px; font-weight: 600; }
 #countdown { max-width: 54%; text-wrap: balance; font-size: 12px; font-weight: 500; line-height: 15px; color: var(--muted); }
 
-#days { position: absolute; z-index: 1; inset: auto 0 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; height: 44px; padding: 0 18px var(--pad, 12px); background: var(--ground); }
+/* The buttons hold the sheet's top corners, and the dial slides away beneath them. */
+#days { position: absolute; z-index: 1; inset: 22px 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 12px; height: 44px; padding: 0 18px; }
 #days button, #pick { box-sizing: border-box; height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: var(--chip); color: var(--ink); font: 600 15px 'Bricolage Grotesque Variable', system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
 #days button[aria-pressed='true'] { background: var(--on); color: var(--on-ink); }
 #pick { position: relative; display: flex; align-items: center; gap: 8px; overflow: hidden; }
 #day { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; font-size: 16px; }
-#days button:focus-visible, #pick:focus-within, #handle:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media (hover: hover) { #pick:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; } }
+#days button:focus-visible, #handle:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 #handle:focus-visible { outline-offset: -4px; border-radius: 20px; }
 
 /* Pulled down, a one-line summary takes the place of the Now button. */
@@ -91,10 +93,10 @@ body { position: relative; height: 100dvh; overflow: hidden; }
   #panel { inset: 0 0 0 auto; width: 380px; height: auto; border-radius: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; touch-action: auto; }
   #handle, #days #summary { display: none; }
   #dial-box { --size: clamp(180px, 55dvh, 280px); position: relative; inset: auto; margin: 0; }
-  #days { position: static; width: 100%; max-width: 330px; box-sizing: border-box; padding: 0 18px; }
+  #days { order: -1; position: static; width: 100%; max-width: 330px; box-sizing: border-box; padding: 0 18px; }
   #dial-box, #now { opacity: 1; visibility: visible !important; }
 }
 @media (prefers-reduced-motion: no-preference) {
   :root:not(.dragging) { transition: --sheet 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), --open 0.32s; }
-  html, body, #panel, #spot, #days, #days button, #pick, .dial-night, .dial-knob { transition: background-color 0.4s, color 0.4s, fill 0.4s, stroke 0.4s; }
+  html, body, #panel, #spot, #days button, #pick, .dial-night, .dial-knob { transition: background-color 0.4s, color 0.4s, fill 0.4s, stroke 0.4s; }
 }
