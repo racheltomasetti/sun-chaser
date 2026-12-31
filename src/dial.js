@@ -30,11 +30,12 @@ export function createDial(svg, { onTurn, onRelease }) {
     const [x1, y1] = at(h * 60, 139), [x2, y2] = at(h * 60, major ? 147 : 143);
     add('line', { x1, y1, x2, y2, class: major ? 'dial-tick major' : 'dial-tick' });
   }
-  for (const [m, r, label] of [[0, 94, '12 AM'], [360, 169, '6 AM'], [720, 94, 'Noon'], [1080, 169, '6 PM']]) {
+  for (const [m, r, label] of [[0, 91, '12 AM'], [360, 171, '6 AM'], [720, 91, 'Noon'], [1080, 171, '6 PM']]) {
     const [x, y] = at(m, r);
     add('text', { x, y, class: 'dial-label' }, label);
   }
-  const knob = add('circle', { r: 21, class: 'dial-knob' });
+  const knob = add('circle', { r: 22, class: 'dial-knob' });
+  add('circle', { r: 118, class: 'dial-grab' }); // an unseen wide ring to hold: fingers need more room than the line
 
   let last = null;
   const angle = (e) => {

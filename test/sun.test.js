@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { nycDate, nycTime, addDays, sunAt, daylight, shadowCast, shiftTime, countdown, isShaded, nextChange } from '../src/sun.js';
 import { toMeters, toLngLat } from '../src/geo.js';
 import { turnBetween, dayArc } from '../src/dial.js';
+import { settle } from '../src/sheet.js';
 import { packBuildings, unpackBuildings, packLand } from '../src/pack.js';
 
 test('New York time converts in winter and summer', () => {
@@ -96,4 +97,12 @@ test('the dial takes the short way round, and long summer days draw the long arc
   assert.equal(turnBetween(-170, 170), -20);
   assert.match(dayArc(440, 997), / 0 0 1 /);
   assert.match(dayArc(324, 1230), / 0 1 1 /);
+});
+
+test('the sheet settles on the nearest height, and a flick carries it to the next', () => {
+  const stops = [80, 293, 375];
+  assert.equal(settle(270, 0, stops), 1);
+  assert.equal(settle(130, 0, stops), 0);
+  assert.equal(settle(270, -1, stops), 0); // quick flick down
+  assert.equal(settle(300, 0.5, stops), 2); // quick flick up
 });

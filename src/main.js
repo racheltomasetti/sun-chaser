@@ -8,6 +8,7 @@ import { unpackBuildings } from './pack.js';
 import { nycTime, nycDate, addDays, daylight, sunAt, shadowCast, shiftTime, countdown, isShaded, insideBuilding, inRing, nextChange } from './sun.js';
 import { createLight } from './light.js';
 import { createDial } from './dial.js';
+import { createSheet } from './sheet.js';
 
 maplibregl.setWorkerUrl(workerUrl);
 const $ = (id) => document.getElementById(id);
@@ -16,12 +17,31 @@ const $ = (id) => document.getElementById(id);
 // Manhattan leans 29 degrees off north; turning the map stands the island upright on a phone.
 const BEARING = 29;
 const ISLAND = { center: [-73.968, 40.7825], length: 24000, width: 5500 }; // meters
-const COVERED = 80; // pixels at the bottom of the map under the panel's rounded top and the message
-const clockHeight = () => $('top-shade').offsetHeight; // the phone's status bar, when the map runs behind it
+const clockHeight = () => $('clock-area').offsetHeight; // the phone's status bar, when the map runs behind it
+const sideBySide = matchMedia('(min-aspect-ratio: 1/1)'); // computers and sideways phones: no sheet
+
+// Some iPhones leave a strip below Home Screen apps that already clears the home bar, so don't pad for it twice.
+const bottomPad = () => {
+  const strip = matchMedia('(display-mode: standalone)').matches || navigator.standalone ? screen.height - innerHeight : 0;
+  return Math.max(12, strip >= 20 ? 0 : $('home-area').offsetHeight);
+};
+const sheetStops = () => {
+  const pad = bottomPad();
+  document.documentElement.style.setProperty('--pad', `${pad}px`);
+  const dial = Math.min(212, Math.max(176, innerHeight * 0.25));
+  document.documentElement.style.setProperty('--small-dial', `${dial}px`);
+  const rest = 78 + pad; // handle, buttons and the spaces between
+  return [68 + pad, dial + rest, Math.min(285, Math.max(dial + 40, innerWidth * 0.73)) + rest];
+};
+const sheet = createSheet({ panel: $('panel'), handle: $('handle'), getStops: sheetStops, onSettle: () => fitMap(true) });
+$('summary').addEventListener('click', () => sheet.open());
+sheet.refresh();
+
+const covered = () => ({ top: clockHeight(), bottom: 56 + (sideBySide.matches ? 0 : sheet.height) }); // 56 = the message
 const islandZoom = () => {
-  const { width, height: full } = $('map').getBoundingClientRect();
-  const height = full - COVERED - clockHeight();
-  return Math.log2(59270 / Math.max(ISLAND.length / height, ISLAND.width / width));
+  const { width, height } = $('map').getBoundingClientRect();
+  const { top, bottom } = covered();
+  return Math.log2(59270 / Math.max(ISLAND.length / (height - top - bottom), ISLAND.width / width));
 };
 
 const map = new maplibregl.Map({
@@ -37,7 +57,6 @@ const map = new maplibregl.Map({
   pitchWithRotate: false,
   attributionControl: false,
 });
-map.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-right');
 map.touchZoomRotate.disableRotation();
 map.keyboard.disableRotation();
 map.touchPitch.disable();
@@ -173,6 +192,8 @@ function update() {
   $('clock').textContent = time;
   $('half').textContent = half;
   $('countdown').textContent = sun.text;
+  $('summary-time').textContent = state.live || day === today ? `${time} ${half}` : `${time} ${half}, ${name === dayLabel(day) ? 'that day' : name.toLowerCase()}`;
+  $('summary-sun').textContent = sun.text;
   $('time').value = minutes;
   $('time').setAttribute('aria-valuetext', `${time} ${half}, ${name}. ${sun.text}`);
   dial.render({ minutes: state.minutes, sunrise, sunset });
@@ -206,6 +227,19 @@ const locate = new maplibregl.GeolocateControl({
   trackUserLocation: true,
 });
 map.addControl(locate, 'bottom-right');
+
+// Map credits, tucked behind the small "i" above the location button instead of opening as a banner.
+map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
+function tuckCredits() {
+  const el = document.querySelector('.maplibregl-ctrl-attrib');
+  if (!el?.classList.contains('maplibregl-compact-show')) return;
+  el.classList.remove('maplibregl-compact-show');
+  el.removeAttribute('open');
+  map.off('styledata', tuckCredits);
+  map.off('sourcedata', tuckCredits);
+}
+map.on('styledata', tuckCredits);
+map.on('sourcedata', tuckCredits);
 
 let firstFix = true;
 let lastFix = null;
@@ -264,13 +298,16 @@ async function load() {
 }
 
 update();
-// Fit the island to the screen, and again if the screen changes size (phones settle just after opening),
-// until someone moves the map themselves.
-function fitIsland() {
-  if (!moved) map.jumpTo({ center: ISLAND.center, zoom: islandZoom(), padding: { top: clockHeight(), bottom: COVERED } });
+// Until someone moves the map, keep the whole island in view. After that, just keep their place
+// centered in the part of the map the sheet leaves uncovered.
+function fitMap(smooth) {
+  const view = moved ? { padding: covered() } : { center: ISLAND.center, zoom: islandZoom(), padding: covered() };
+  const still = !smooth || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  map.easeTo({ ...view, duration: still ? 0 : 300 }, { geolocateSource: true }); // the flag keeps "follow me" switched on
 }
 map.on('movestart', (e) => { if (e.originalEvent) moved = true; });
-map.on('resize', fitIsland);
+map.on('resize', () => { if (!moved) fitMap(false); });
+addEventListener('resize', () => sheet.refresh());
 map.resize();
-fitIsland();
+fitMap(false);
 load();

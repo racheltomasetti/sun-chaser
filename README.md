@@ -19,6 +19,7 @@ Vercel's free Hobby plan is for non-commercial use only.
 - `src/sun.js` sun position and shade math
 - `src/light.js` draws sun and shade on the graphics chip
 - `src/dial.js` the 24-hour dial
+- `src/sheet.js` the panel you can drag up and down
 - `src/main.js` map, day buttons, location and tapping
 
 ## Location

@@ -8,17 +8,30 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta id="theme" name="theme-color" content="#f4f6fb">
   <title>Sun Chaser</title>
+  <script>
+    // iPhones pick the color of the strip below the app as it opens, so guess day or night before anything loads.
+    // The app corrects this to the minute a moment later.
+    (function () {
+      var d = new Date(), y = d.getFullYear(), day = (d - new Date(y, 0, 0)) / 864e5;
+      var summer = d.getTimezoneOffset() < new Date(y, 0, 1).getTimezoneOffset();
+      var half = 6.1 + 1.45 * Math.cos(((day - 172) / 365) * 2 * Math.PI);
+      var fromNoon = Math.abs(d.getHours() + d.getMinutes() / 60 - (summer ? 13 : 12));
+      if (fromNoon > half) document.documentElement.className = 'night';
+    })();
+  </script>
 </head>
 <body>
   <main id="stage">
     <div id="map"></div>
-    <div id="top-shade" aria-hidden="true"></div>
+    <div id="clock-area" aria-hidden="true"></div>
+    <div id="home-area" aria-hidden="true"></div>
     <p id="spot" aria-live="polite"></p>
   </main>
   <section id="panel">
+    <button id="handle" type="button" aria-label="Show or hide the dial" aria-expanded="true"><span></span></button>
     <div id="dial-box">
       <input id="time" type="range" min="0" max="1439" step="5" aria-label="Time of day">
-      <svg id="dial" viewBox="-150 -150 300 300" aria-hidden="true"></svg>
+      <svg id="dial" viewBox="-195 -150 390 300" aria-hidden="true"></svg>
       <div id="readout" aria-hidden="true">
         <span id="when"></span>
         <span id="headline"><span id="clock"></span><span id="half"></span></span>
@@ -26,7 +39,10 @@
       </div>
     </div>
     <div id="days" role="group" aria-label="Day">
-      <button id="now" type="button">Now</button>
+      <div id="left">
+        <button id="now" type="button">Now</button>
+        <button id="summary" type="button"><strong id="summary-time"></strong><span id="summary-sun"></span></button>
+      </div>
       <label id="pick"><span id="pick-label"></span><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="2" y="3.5" width="14" height="12.5" rx="2.5"/><path d="M2 7.5h14M5.8 1.5v3.5M12.2 1.5v3.5"/></svg><input id="day" type="date" aria-label="Pick a date"></label>
     </div>
   </section>
